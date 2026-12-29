@@ -1,7 +1,7 @@
 FROM ubuntu:24.04 AS runner-builder
 
-ARG RUNNER_VERSION=2.338.1
-ARG RUNNER_SOURCE_REVISION=e78522a9a7b01c3bcd7ac0da6e3a9bb6cd513a76
+ARG RUNNER_VERSION=2.339.1
+ARG RUNNER_SOURCE_REVISION=2c08e0f25a4a47d58d3b7a04f70bb13cd84861e6
 
 RUN apt-get update \
   && apt-get install --yes --no-install-recommends \
@@ -19,20 +19,16 @@ RUN git apply /tmp/actions-runner-results-proxy.patch \
   && cd src \
   && ./dev.sh layout Release
 
-# The runner invokes node20 to evaluate workflow expressions (for example,
-# hashFiles()) and can still execute Node 20 actions during GitHub's temporary
-# Node 24 opt-out. This runner cannot execute Docker container actions, so only
-# the Node copies used inside Alpine container steps are unreachable. Prune
-# those in the builder stage so they are absent from the final image layer.
-RUN test -x /opt/actions-runner-source/_layout/externals/node20/bin/node \
-  && test -x /opt/actions-runner-source/_layout/externals/node24/bin/node \
-  && rm -rf \
-    /opt/actions-runner-source/_layout/externals/node20_alpine \
-    /opt/actions-runner-source/_layout/externals/node24_alpine
+# Since v2.339.0 the runner bundles only Node 24, which also runs Node 20
+# actions. This runner cannot execute Docker container actions, so the Node copy
+# used inside Alpine container steps is unreachable. Prune it in the builder
+# stage so it is absent from the final image layer.
+RUN test -x /opt/actions-runner-source/_layout/externals/node24/bin/node \
+  && rm -rf /opt/actions-runner-source/_layout/externals/node24_alpine
 
 FROM ubuntu:24.04
 
-ARG RUNNER_VERSION=2.338.1
+ARG RUNNER_VERSION=2.339.1
 ARG NODE_VERSION=22.23.2
 ARG NODE_SHA256=d60acfe00a2932254bb0ad20e01b0d74397a0875595de719654b214f4b03f307
 

@@ -3,22 +3,20 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vite-plus/test";
 
 describe("runner image", () => {
-  it("keeps supported action runtimes while pruning Alpine-only copies", async () => {
+  it("keeps the action runtime while pruning the Alpine-only copy", async () => {
     const dockerfile = await readFile("docker/Dockerfile", "utf8");
     const finalImage = dockerfile.lastIndexOf("FROM ubuntu:24.04");
-    const prune = dockerfile.indexOf("/opt/actions-runner-source/_layout/externals/node20_alpine");
-    const runtimeCheck = dockerfile.indexOf("test -x /opt/actions-runner-source/_layout/externals/node20/bin/node");
+    const prune = dockerfile.indexOf("/opt/actions-runner-source/_layout/externals/node24_alpine");
+    const runtimeCheck = dockerfile.indexOf("test -x /opt/actions-runner-source/_layout/externals/node24/bin/node");
     const pruneBlock = dockerfile.slice(runtimeCheck, dockerfile.indexOf("\n\n", runtimeCheck));
 
     expect(finalImage).toBeGreaterThan(0);
     expect(prune).toBeGreaterThan(0);
     expect(prune).toBeLessThan(finalImage);
     expect(runtimeCheck).toBeGreaterThan(0);
-    expect(pruneBlock).toContain("/opt/actions-runner-source/_layout/externals/node20_alpine");
     expect(pruneBlock).toContain("/opt/actions-runner-source/_layout/externals/node24_alpine");
-    expect(pruneBlock).not.toMatch(/\/externals\/node20\s*(?:\\|\r?\n)/);
+    expect(pruneBlock).not.toMatch(/\/externals\/node24\s*(?:\\|\r?\n)/);
     expect(dockerfile).toContain("FORCE_JAVASCRIPT_ACTIONS_TO_NODE24=true");
-    expect(dockerfile).toContain("test -x /opt/actions-runner-source/_layout/externals/node20/bin/node");
     expect(dockerfile).toContain("test -x /opt/actions-runner-source/_layout/externals/node24/bin/node");
     expect(dockerfile).not.toContain("ln --symbolic node24 /home/runner/actions-runner/externals/node20");
     expect(dockerfile).toContain("chown runner:runner /home/runner/actions-runner");
