@@ -517,6 +517,30 @@ describe("Cloudflare custom Container configuration", () => {
     expect(deps.fetch).toHaveBeenCalledTimes(3);
   });
 
+  it("rolls out an application with no live instance even while the scheduler reports a job", async () => {
+    const idle = {
+      ...application(resources, "runner-standard-3"),
+      health: { instances: { active: 0, healthy: 5 } },
+    };
+    const deps = dependencies(
+      response([idle]),
+      response([idle]),
+      response([]),
+      response([idle]),
+      response([idle]),
+      response(rollout("completed", resources)),
+    );
+    const applicationIsBusy = vi.fn<(applicationName: string) => boolean>(() => true);
+
+    await expect(
+      rolloutRunnerApplicationImages(env, "registry.cloudflare.com/account/runner:new", deps, { applicationIsBusy }),
+    ).resolves.toEqual({
+      updatedApplications: ["runner-standard-3"],
+      skippedApplications: [],
+    });
+    expect(applicationIsBusy).not.toHaveBeenCalled();
+  });
+
   it("creates a missing rollout after a prior image PATCH reached Cloudflare", async () => {
     const targetImage = "registry.cloudflare.com/account/runner:new";
     const alreadyPatched = {

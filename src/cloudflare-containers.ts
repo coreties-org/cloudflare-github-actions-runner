@@ -486,10 +486,14 @@ export async function rolloutRunnerApplicationImages(
     }
   };
   await reportProgress({ processedApplications: 0, totalApplications: applications.length });
+  // A rollout can only cancel a job inside a live container. With the
+  // scheduler's view, an application is busy when it reports a job there and
+  // Cloudflare also has a live instance: a scheduler row left active after its
+  // container stopped must not hold back the rollout of an empty application.
   const applicationIsBusy = async (application: ContainerApplication): Promise<boolean> =>
     options.applicationIsBusy === undefined
       ? applicationHasLiveInstances(application)
-      : await options.applicationIsBusy(application.name);
+      : applicationHasLiveInstances(application) && (await options.applicationIsBusy(application.name));
 
   for (const [index, listedApplication] of applications.entries()) {
     try {
