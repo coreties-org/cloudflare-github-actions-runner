@@ -707,7 +707,7 @@ describe("AccountRunnerScheduler JIT cache assignments", () => {
 });
 
 describe("AccountRunnerScheduler applicationsWithActiveJobs", () => {
-  it("reports applications whose slots hold an active job or are being configured", async () => {
+  it("reports applications whose slots hold an assigned or starting job or are being configured", async () => {
     const scheduler = env.RUNNER_SCHEDULER.getByName("applications-with-active-jobs");
     const source = job("1900", "cf-standard-3-job-1900", "refs/heads/main");
     await scheduler.submit(source);
@@ -726,6 +726,20 @@ describe("AccountRunnerScheduler applicationsWithActiveJobs", () => {
     )?.applicationName;
     expect(applicationName).toBeDefined();
 
+    // A started JIT runner that GitHub has not assigned a job is idle.
+    await expect(scheduler.applicationsWithActiveJobs()).resolves.toEqual([]);
+
+    await runInDurableObject(scheduler, async (_instance, state) => {
+      state.storage.sql.exec("UPDATE scheduler_jobs SET github_assignment_observed = 1 WHERE job_id = ?", source.jobId);
+    });
+    await expect(scheduler.applicationsWithActiveJobs()).resolves.toEqual([applicationName]);
+
+    await runInDurableObject(scheduler, async (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE scheduler_jobs SET status = 'provisioning', github_assignment_observed = 0 WHERE job_id = ?",
+        source.jobId,
+      );
+    });
     await expect(scheduler.applicationsWithActiveJobs()).resolves.toEqual([applicationName]);
 
     await runInDurableObject(scheduler, async (_instance, state) => {

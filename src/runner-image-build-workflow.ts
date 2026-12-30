@@ -57,7 +57,11 @@ const maximumBuildStatusChecks = 174;
 // so a sustained push storm produces a useful, non-retryable diagnostic
 // rather than consuming Workflow steps indefinitely.
 const maximumBuildQueueRounds = 3;
-const maximumRolloutAttempts = 72;
+// A busy runner application is retried until it has no assigned job. About
+// 600 attempts (each a rollout check plus a 10 s sleep) span roughly six hours,
+// so a steadily used application is caught in a gap between jobs instead of
+// failing the build after 40 minutes. 1,200 steps fit the 10,000-step limit.
+const maximumRolloutAttempts = 600;
 const maximumBuilderBootstrapRolloutChecks = 360;
 // Container distribution can exceed the old six-minute in-step poll. Keep
 // this 30-minute wait durable so the Workflow is not held open while idle.
